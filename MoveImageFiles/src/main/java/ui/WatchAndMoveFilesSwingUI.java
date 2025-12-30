@@ -14,6 +14,7 @@ import javax.swing.event.ListDataEvent;
 import javax.swing.event.ListDataListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
+import javax.swing.text.PlainDocument;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -34,7 +35,20 @@ public class WatchAndMoveFilesSwingUI {
 	
     public static void main(String[] args) {
         // Ensure the UI is created on the Event Dispatch Thread (EDT)
-        SwingUtilities.invokeLater(new Runnable() {
+
+    	if (args !=null && args.length > 1)
+    	{
+    		srcImageFolderLabel.setText(args[0]);
+    		changeSrcImageFolderTf.setText(args[ 0 ]);
+    		
+    		destImageFolderLabel.setText(args[1]);
+    		changeDestImageFolderTf.setText(args[1]);
+    		
+			if (args.length > 2)
+				secondDestinationFolder	= args[2];	
+    	}
+    	
+    	SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
                 createAndShowGUI();
@@ -44,7 +58,7 @@ public class WatchAndMoveFilesSwingUI {
 
 
    
-    private static boolean checkExistFolder (String folderPath)
+    private static boolean checkFolderExists (String folderPath)
     {
 
     	  File folderToCheck = new File(folderPath);
@@ -66,21 +80,26 @@ public class WatchAndMoveFilesSwingUI {
 	private static void loadDefaultValues()
 	{
 		srcImageFolderLabel.setText("D:/");
-		
 		changeSrcImageFolderTf.setText("D:/");
+		WatchAndMoveFilesFromUSB.setSourceFolderPath(srcImageFolderLabel.getText());
 		 
 
 		toggleJCheckBoxAutoCopyImages.setSelected(true);
 		
 		destImageFolderLabel.setText("C:/Users/Moona/Pictures/Clients");
-
 		changeDestImageFolderTf.setText("C:/Users/Moona/Pictures/Clients"); 
+		WatchAndMoveFilesFromUSB.setDestinationFolderPath(destImageFolderLabel.getText());
 		
+
 				
 	}
 
-
-	
+	public static void filesCopiedToDestination(String destFolderAbsolutePath)
+	{
+		destImageFolderSpecificClientTf.setText(destFolderAbsolutePath);
+		openWindowsDestopFileExplorer(destImageFolderSpecificClientTf.getText());
+		
+	}
 	
 	
 
@@ -119,7 +138,20 @@ public class WatchAndMoveFilesSwingUI {
     }
     
 	
-	
+    public static void appendLog(String message) {
+
+    	String paddedRight = String.format("%-" + 65  + "s", message);   	
+    	
+    	String ts =  "Ts: " + Instant.now();
+    	
+    	//String paddedLeft = String.format("%" + 40  + "s", ts);   	
+
+    	// Append the new message followed by a newline character
+        logArea.append(paddedRight + ts + "\n");
+        
+        // Automatically scroll to the bottom
+        logArea.setCaretPosition(logArea.getDocument().getLength());
+    }	
 	
 	
 	
@@ -147,7 +179,7 @@ public class WatchAndMoveFilesSwingUI {
 
 		
 		{
-			loadButton.setBounds(20, 20, 400, 30); // x, y, width, height
+			loadButton.setBounds(20, 20, 1000, 25); // x, y, width, height
 			loadButton.setFont (customFont);
 			panel.add(loadButton);
 		
@@ -167,7 +199,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		{
 			JLabel label = new JLabel("Current Src Image Folder:");
-			label.setBounds(20, 50, 140, 20); // x, y, width, height
+			label.setBounds(20, 50, 200, 25); // x, y, width, height
 			label.setFont(customFont);
 
 			panel.add(label);
@@ -176,7 +208,7 @@ public class WatchAndMoveFilesSwingUI {
 
 		{
 			
-			srcImageFolderLabel.setBounds(170, 50, 50, 20); // x, y, width, height
+			srcImageFolderLabel.setBounds(230, 50, 150, 25); // x, y, width, height
 			srcImageFolderLabel.setFont(customFont);
 			panel.add(srcImageFolderLabel);
 		}
@@ -185,7 +217,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		{
 			JLabel label = new JLabel("Change Src Image Folder To:");
-			label.setBounds(20, 80, 140, 20); // x, y, width, height
+			label.setBounds(20, 80, 200, 25); // x, y, width, height
 			label.setFont(customFont);
 
 			panel.add(label);
@@ -195,7 +227,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		
 		{
-			changeSrcImageFolderTf.setBounds(180, 50, 120, 30); // x, y, width, height
+			changeSrcImageFolderTf.setBounds(230, 80, 100, 25); // x, y, width, height
 			changeSrcImageFolderTf.setFont(customFont);
 			panel.add(changeSrcImageFolderTf);
 
@@ -206,7 +238,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		
 		{
-			changeSrcImageFolderButton.setBounds(310, 50, 100, 10); // x, y, width, height
+			changeSrcImageFolderButton.setBounds(350, 80, 200, 25); // x, y, width, height
 			changeSrcImageFolderButton.setFont (customFont);
 			panel.add(changeSrcImageFolderButton);
 		
@@ -215,6 +247,10 @@ public class WatchAndMoveFilesSwingUI {
 			changeSrcImageFolderButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
+					
+						srcImageFolderLabel.setText( changeSrcImageFolderTf.getText() );
+					     WatchAndMoveFilesFromUSB.setSourceFolderPath(changeSrcImageFolderTf.getText() );
+				       
 						
 				}
 			});
@@ -228,7 +264,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		{
 			JLabel label = new JLabel("Current Dest Image Folder:");
-			label.setBounds(450, 50, 140, 20); // x, y, width, height
+			label.setBounds(600, 50, 200, 25); // x, y, width, height
 			label.setFont(customFont);
 
 			panel.add(label);
@@ -239,7 +275,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		{
 			
-			destImageFolderLabel.setBounds(170, 50, 100, 20); // x, y, width, height
+			destImageFolderLabel.setBounds(800, 50, 300, 25); // x, y, width, height
 			destImageFolderLabel.setFont(customFont);
 			panel.add(destImageFolderLabel);
 		}
@@ -248,7 +284,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 		{
 			JLabel label = new JLabel("Change Dest Image Folder To:");
-			label.setBounds(450, 80, 140, 20); // x, y, width, height
+			label.setBounds(600, 80, 200, 25); // x, y, width, height
 			label.setFont(customFont);
 
 			panel.add(label);
@@ -260,7 +296,7 @@ public class WatchAndMoveFilesSwingUI {
 		
 
 		{
-			changeDestImageFolderTf.setBounds(600, 80, 120, 20); // x, y, width, height
+			changeDestImageFolderTf.setBounds(800, 80, 200, 25); // x, y, width, height
 			changeDestImageFolderTf.setFont(customFont);
 			panel.add(changeDestImageFolderTf);
 
@@ -271,16 +307,18 @@ public class WatchAndMoveFilesSwingUI {
 		
 		
 		{
-			changeDestImageFolderButton.setBounds(730, 80, 100, 20); // x, y, width, height
+			changeDestImageFolderButton.setBounds(1020, 80, 200, 25); // x, y, width, height
 			changeDestImageFolderButton.setFont (customFont);
 			panel.add(changeDestImageFolderButton);
 		
 		
 			// Add an ActionListener to the button
-			changeSrcImageFolderButton.addActionListener(new ActionListener() {
+			changeDestImageFolderButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-						
+						 destImageFolderLabel.setText(changeDestImageFolderTf.getText()) ;
+					     WatchAndMoveFilesFromUSB.setDestinationFolderPath(changeDestImageFolderTf.getText());
+					
 				}
 			});
 			
@@ -290,9 +328,62 @@ public class WatchAndMoveFilesSwingUI {
 		
 		
 	
+		
+		{
+			JLabel label = new JLabel("Monitor USB Images to Move:");
+			label.setBounds(20, 110, 200, 20); // x, y, width, height
+			label.setFont(customFont);
+
+			panel.add(label);
+
+		}
+		
+	
+
+		
+		
+
+		{
+			toggleJCheckBoxAutoCopyImages .setBounds(230, 110, 20,20); // x, y, width, height
+			toggleJCheckBoxAutoCopyImages.setFont(customFont);
+
+			toggleJCheckBoxAutoCopyImages.setToolTipText("Auto check for images on the USB and move them to the Computer");
+			panel.add(toggleJCheckBoxAutoCopyImages);
+			
+
+			toggleJCheckBoxAutoCopyImages.setSelected(true);
+			
+			toggleJCheckBoxAutoCopyImages.addItemListener(new ItemListener () {
+		            @Override
+		            public void itemStateChanged(ItemEvent  itemEvent) {
+		                // Get the source of the event and cast it to a JCheckBox
+		                JCheckBox source = (JCheckBox) itemEvent.getSource();
+		                
+		                // Check if the checkbox is selected
+		                if (itemEvent.getStateChange() == ItemEvent.SELECTED) {
+		                   
+		                	WatchAndMoveFilesFromUSB.startTasks
+		                		(changeSrcImageFolderTf.getText(), changeDestImageFolderTf.getText(), secondDestinationFolder); 
+		                	
+		                	
+		                	 					
+		                } else {
+		                	
+		                	WatchAndMoveFilesFromUSB.endTasks();
+
+		                }
+		            }
+		        });			
+			
+			
+		}
+	
+
+
+		
 		{
 			JLabel label = new JLabel("Dest Images Copied To:");
-			label.setBounds(450, 110, 140, 20); // x, y, width, height
+			label.setBounds(600, 110, 140, 25); // x, y, width, height
 			label.setFont(customFont);
 
 			panel.add(label);
@@ -305,23 +396,69 @@ public class WatchAndMoveFilesSwingUI {
 		
 		{
 			
-			destImageFolderSpecificClientLabel.setBounds(600, 110, 100, 20); // x, y, width, height
-			destImageFolderLabel.setFont(customFont);
-			panel.add(destImageFolderLabel);
+			destImageFolderSpecificClientTf.setBounds(800, 110, 300, 25); // x, y, width, height
+			destImageFolderSpecificClientTf.setEditable(false);
+			destImageFolderSpecificClientTf.setFont(customFont);
+			panel.add(destImageFolderSpecificClientTf);
 		}
 		
 		
 		
 
-
+		{
+			openClientSpecificDestinationFolderButton.setBounds(1120, 110, 150, 25); // x, y, width, height
+			openClientSpecificDestinationFolderButton.setFont (customFont);
+			panel.add(openClientSpecificDestinationFolderButton);
 		
-
 		
+			// Add an ActionListener to the button
+			openClientSpecificDestinationFolderButton.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					if (destImageFolderSpecificClientTf.getText() != null 
+							&& destImageFolderSpecificClientTf.getText().length() > 0)
+					openWindowsDestopFileExplorer(destImageFolderSpecificClientTf.getText());
+					
+					
+				}
+			});
+			
+
+		}
+		
+		
+		
+				
+		
+		
+		
+		{	
+
+			PlainDocument doc = (PlainDocument) logArea.getDocument();
+			doc.setDocumentFilter(new LimitedLinesDocumentFilter(MAX_LINES, logArea));
+			
+			logArea.setEditable(false); // Make it read-only
+			JScrollPane scrollPane = new JScrollPane(logArea);
+			// Optional: set scroll bar policies to always show or as needed
+			scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS); 
 	
-
+			logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+			
+			scrollPane.setBounds(20, 140, 800,  500);
+			// Add the scroll pane to your main container, e.g., a JFrame
+			panel.add(scrollPane);		
+		
+		}
+		
+		
+		
 		
        // Make the frame visible
         frame.setVisible(true);
+        
+    	WatchAndMoveFilesFromUSB.startTasks	(changeSrcImageFolderTf.getText(), changeDestImageFolderTf.getText(), secondDestinationFolder); 
+        
+        
     }
 	
 	
@@ -333,7 +470,7 @@ public class WatchAndMoveFilesSwingUI {
 
 	public static JTextField changeSrcImageFolderTf = new JTextField("D:/");
 
-	public static JButton changeSrcImageFolderButton = new JButton("Apply New Image Src Folder");
+	public static JButton changeSrcImageFolderButton = new JButton("Apply New Src Image Folder");
     
     
 
@@ -347,10 +484,13 @@ public class WatchAndMoveFilesSwingUI {
 
 	public static JButton changeDestImageFolderButton = new JButton("Apply New Dest Image Folder");
     
-    public static JLabel destImageFolderSpecificClientLabel = new JLabel("C:/Users/Moona/Pictures/Clients/25ABB543_33");
+    public static JTextField destImageFolderSpecificClientTf = new JTextField ("");
 	
+	public static JButton openClientSpecificDestinationFolderButton = 
+			new JButton("View Copied Images");
 	
 
+	public static String secondDestinationFolder = null;
 	
 	
     public static  JList<String> jListOfImageFilesCopied = new JList<>(new DefaultListModel<String>()); // Create the JList with an array
@@ -358,5 +498,11 @@ public class WatchAndMoveFilesSwingUI {
 	public static  JLabel picLabel = new JLabel();
 
 	
+	public static  JTextArea logArea = new JTextArea();
 
+
+	final static int MAX_LINES = 10000; // Set your desired maximum number of lines	
+
+
+	
 }

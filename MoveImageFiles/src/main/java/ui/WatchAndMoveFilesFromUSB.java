@@ -23,72 +23,168 @@ import java.util.Date;
 import java.util.concurrent.*;
 
 public class WatchAndMoveFilesFromUSB {
-    public static void main(String[] args) throws InterruptedException {
+
+    private static ScheduledExecutorService scheduler;	
+	
+    private static String s_destinationFolderPath;
+    private static String s_sourceFolderPath;
+    
+	public static void endTasks()  {
+		scheduler.shutdown();
 		
-		String sourceFolderPath =   args[0];    //"./path/to/source/folder"; 
-        String destinationFolderPath = args[1]  ;  //"./path/to/destination/folder"; 
+	}
+
+    public static void setSourceFolderPath (String sourceFolderPath ) {
+    	s_sourceFolderPath = sourceFolderPath;
+    }
+    		
+    		
+    		
+    public static void setDestinationFolderPath (String destinationFolderPath)  {
+    	s_destinationFolderPath = destinationFolderPath;
+    }
+
+	
+	
+    public static void startTasks(String sourceFolderPath, String destinationFolderPath, String secondDestinationFolder)  {
 		
-        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+    	s_sourceFolderPath = sourceFolderPath;
+    	s_destinationFolderPath = destinationFolderPath;
+		
+        scheduler = Executors.newScheduledThreadPool(1);
 
         Runnable task = () -> 
 		{
-			//System.out.println("Running periodic task: " + System.currentTimeMillis());
-			// get current image files from source folde
-			List<File> srcFiles = getImageFiles(sourceFolderPath);
-
-			System.out.println( "Number of Image Files: " + srcFiles.size() + "   Timestamp:" + Instant.now());	
-
-
-		
-
+			WatchAndMoveFilesSwingUI.appendLog( "Running periodic task: ");
+			// get current image files from source folder
+			List<File> srcFiles = getImageFiles(s_sourceFolderPath);
 
 			
 			//only if files are found then proceed with moving the files and creating destination directory
-			if (srcFiles.size() > 0)
+			if (srcFiles == null || srcFiles.size() < 1)
 			{
-			   File destDirectory = new File(destinationFolderPath  + "/" + getCurrentTimeStamp());
+				return;
+			}
+			WatchAndMoveFilesSwingUI.appendLog( "Number of Image Files: " + srcFiles.size());	
+			
+			
+			String clientIdInFile = srcFiles.get(0).getName().substring(0,
+					srcFiles.get(0).getName().indexOf('_') == -1 ? srcFiles.get(0).getName().length() : srcFiles.get(0).getName().indexOf('_') ) ;
+			
+			
+			File destClientSpecificDirectory = new File(s_destinationFolderPath  + "/" + clientIdInFile + "_"+ getCurrentTimeStamp());
 
-				// Check if the directory does not exist, then create it
-				if (!destDirectory.exists()) {
-					boolean wasCreated = destDirectory.mkdirs(); // Use mkdirs() to create parent directories too
-					if (wasCreated) {
-						System.out.println("Directory created: " + destDirectory.getAbsolutePath());
-					} else {
-						System.out.println("Failed to create directory.");
-					}
-				} else {
-					System.out.println("Directory already exists.");
+			WatchAndMoveFilesSwingUI.appendLog("Dest. Client Folder: " + destClientSpecificDirectory.getAbsolutePath() );
+
+			// Check if the directory does not exist, then create it
+			if (!destClientSpecificDirectory.exists()) 
+			{
+				if (destClientSpecificDirectory.mkdirs() ) 
+				{
+					WatchAndMoveFilesSwingUI.appendLog("Folder created: " );
+				} 
+				else 
+				{
+					WatchAndMoveFilesSwingUI.appendLog("Dest. Folder Failed to create ");
+					return;
+				}
+			} 
+			else 
+			{
+				WatchAndMoveFilesSwingUI.appendLog("Dest. Client Folder already exists." );
+			}
+			
+
+			int filesCopied = 0;
+			for (File srcfile : srcFiles) 
+			{
+				//System.out.println(srcfile.getName());
+				//System.out.println( srcfile.getAbsolutePath());	
+				
+				Path sourcePath = Paths.get( srcfile.getAbsolutePath());
+				Path destinationPath = Paths.get(destClientSpecificDirectory.getAbsolutePath() + "/" + srcfile.getName());
+
+				try 
+				{
+					// Move the file
+					Files.move(sourcePath, destinationPath, REPLACE_EXISTING);
+					WatchAndMoveFilesSwingUI.appendLog("File moved successfully!  " + srcfile.getName());
+					filesCopied ++;
+					
+				} 
+				catch (IOException e) 
+				{
+					e.printStackTrace();
+					WatchAndMoveFilesSwingUI.appendLog("Failed to move file.  " + srcfile.getAbsolutePath());
 				}
 				
-				
-				for (File srcfile : srcFiles) {
-
-					//System.out.println(srcfile.getName());
-					//System.out.println( srcfile.getAbsolutePath());	
-
-					
-					Path sourcePath = Paths.get( srcfile.getAbsolutePath());
-					Path destinationPath = Paths.get(destDirectory.getAbsolutePath() + "/" + srcfile.getName());
-
-					try {
-						// Move the file
-						Files.move(sourcePath, destinationPath, REPLACE_EXISTING);
-						System.out.println("File moved successfully!  " + srcfile.getAbsolutePath());
-					} catch (IOException e) {
-						e.printStackTrace();
-						System.err.println("Failed to move file.");
-					}
-					
+		
+			}
 			
+			WatchAndMoveFilesSwingUI.appendLog("Total Files Moved" + filesCopied);
+
+
+			// if any files were copeid
+			if (filesCopied < 1)
+				return;
+				
+			// inform the UI that files have been copied
+			WatchAndMoveFilesSwingUI.filesCopiedToDestination(destClientSpecificDirectory.getAbsolutePath());
+			
+			
+			if (secondDestinationFolder == null || secondDestinationFolder.length() < 1)
+			{
+				return;
+			}
+			
+			File secondDestClientSpecificFolder = 
+					new File(secondDestinationFolder  + "/" + destClientSpecificDirectory.getName());
+
+			WatchAndMoveFilesSwingUI.appendLog("Dest. 2nd Client Folder: " + secondDestClientSpecificFolder.getAbsolutePath() );
+
+			if (secondDestClientSpecificFolder.exists()) 
+			{
+				WatchAndMoveFilesSwingUI.appendLog("Dest. 2nd Client Folder already exists." );
+					return;
+			}
+
+			 try
+			 {
+			 // Make same client folder
+			 Files.copy(Paths.get(destClientSpecificDirectory.getAbsolutePath()), 
+			 		Paths.get(secondDestClientSpecificFolder.getAbsolutePath()) );
+
+
+			   File[] listOfClientDestFiles = destClientSpecificDirectory.listFiles(); // Returns null if the path is not a directory
+
+				
+				for (File fileClientDestFile : listOfClientDestFiles) 
+				{
+					if (fileClientDestFile.isFile()) 
+						Files.copy(Paths.get(destClientSpecificDirectory.getAbsolutePath()+ "/" + fileClientDestFile.getName()), 
+							Paths.get(secondDestClientSpecificFolder.getAbsolutePath() + "/" + fileClientDestFile.getName()) );
+
+				}
+
+
+			 }
+			catch (Exception e)
+			{
+				e.printStackTrace();
+				WatchAndMoveFilesSwingUI.appendLog("Failed to copy files to destination" );
+				WatchAndMoveFilesSwingUI.appendLog("1st Destination Folder: " + destClientSpecificDirectory.getAbsolutePath());
+				WatchAndMoveFilesSwingUI.appendLog("2nd Destination Folder: " + secondDestClientSpecificFolder.getAbsolutePath());
+				
 			}
 				
-				
-				
 			
-			}
+			
 		};
 		
 		
+
+
+
 		
 
         // Schedule the task to run every 2 seconds, starting immediately
@@ -99,6 +195,8 @@ public class WatchAndMoveFilesFromUSB {
             TimeUnit.SECONDS // Time unit for the parameters
         );
 
+        
+        
         // In a real application, the main thread would continue working.
         // For this example, we wait a bit and then cancel the task.
         //Thread.sleep(10000); 
@@ -110,6 +208,10 @@ public class WatchAndMoveFilesFromUSB {
 
 
 
+    
+    
+    
+    
 
 
     public static List<File> getImageFiles(String directoryPath) {
@@ -119,46 +221,52 @@ public class WatchAndMoveFilesFromUSB {
 		//System.out.println("Src Directory Absolutle Path: "  + directory.getAbsolutePath());
 
         if (directory.isDirectory()) {
-			//System.out.println(" It is a directory ");			
+        	WatchAndMoveFilesSwingUI.appendLog( "Source Folder Found: " + directory.getAbsolutePath());			
 			// Delay before getting all the files. To let the USB drive settle before moving files
-			try {
-				// Pause the current thread for 3000 milliseconds (3 seconds)
-				Thread.sleep(3000); 
-				// In modern Java (JDK 19+), you can also use:
-				// Thread.sleep(Duration.ofSeconds(3));
-			} catch (InterruptedException e) {
-				// Handle the interruption, e.g., restore the interrupt status
-				Thread.currentThread().interrupt(); 
-				System.out.println("Main thread was interrupted!");
-			}
-
-			boolean hasTextFileIndicatingImages = false;
-            // listFiles(FilenameFilter filter) returns an array of files matching the filter
-
-			File[] txtFiles = directory.listFiles(TEXT_FILTER);
-            if (txtFiles != null) {
-                for (File file : txtFiles) {
-                    hasTextFileIndicatingImages = true;
-                }
-            }
-
-			if (hasTextFileIndicatingImages)
-			{
-            // listFiles(FilenameFilter filter) returns an array of files matching the filter
-					File[] imageFileArray = directory.listFiles(IMAGE_FILTER);
-					if (imageFileArray != null) {
-						for (File file : imageFileArray) {
-							imageFilesList.add(file);
-						}
-					}
-			}
-
-
         }
+        else
+        {
+        	WatchAndMoveFilesSwingUI.appendLog( "Source Folder Not Found: " + directory.getAbsolutePath());			
+        	return null;
+        }
+        	
+        try {
+			// Pause the current thread for 3000 milliseconds (3 seconds)
+			Thread.sleep(3000); 
+			// In modern Java (JDK 19+), you can also use:
+			// Thread.sleep(Duration.ofSeconds(3));
+		} catch (InterruptedException e) {
+			// Handle the interruption, e.g., restore the interrupt status
+			Thread.currentThread().interrupt(); 
+			System.out.println("Main thread was interrupted!");
+		}
+
+        // listFiles(FilenameFilter filter) returns an array of files matching the filter
+
+		File[] txtFiles = directory.listFiles(TEXT_FILTER);
+        if (txtFiles != null && txtFiles.length > 0) {
+           		WatchAndMoveFilesSwingUI.appendLog("Trigger Text File Found: " + txtFiles[0].getName()  );			
+        }
+        else
+        {
+       			WatchAndMoveFilesSwingUI.appendLog("Trigger Text File Not Found: " );
+       			return null;
+        	
+        }
+        	
+
+        // listFiles(FilenameFilter filter) returns an array of files matching the filter
+		File[] imageFileArray = directory.listFiles(IMAGE_FILTER);
+		if (imageFileArray != null) {
+			for (File file : imageFileArray) {
+				imageFilesList.add(file);
+			}
+		}
+
+    
+        WatchAndMoveFilesSwingUI.appendLog( "Found Images: " + imageFilesList.size());  
         return imageFilesList;
     }
-
-
 
 
 
@@ -190,7 +298,7 @@ public class WatchAndMoveFilesFromUSB {
 
 
 public static String getCurrentTimeStamp() {
-		return new SimpleDateFormat("YYYY-MM-dd___HH-mm-ss").format(new Date());
+		return new SimpleDateFormat("yyyyMMdd__HHmmss").format(new Date());
 	}
 
 }
